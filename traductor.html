@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOMOS Cipher</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 14px;
+            border: 1px solid #ccc;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px 5px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .button-group {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .input-section {
+            margin: 20px 0;
+        }
+        .output-section {
+            margin: 20px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>GOMOS</h1>
+    
+    <div class="input-section">
+        <label>Entrada:</label>
+        <textarea id="input" placeholder="Digite aqui..."></textarea>
+    </div>
+
+    <div class="button-group">
+        <button onclick="code()">Code</button>
+        <button onclick="decode()">Decode</button>
+    </div>
+
+    <div class="output-section">
+        <label>Saída:</label>
+        <textarea id="output" readonly placeholder="Resultado aparecerá aqui..."></textarea>
+    </div>
+
+    <script>
+        // Dicionário de palavras secretas (mapeamentos especiais)
+        const secretDictionary = {
+            'faroe island': 'macythanksgivingparade2008',
+            'macythanksgivingparade2008': 'datum',
+            '2711': 'watchbutdonotlearn'
+        };
+
+        // Criar mapa reverso para decode
+        const reverseDictionary = {};
+        for (let key in secretDictionary) {
+            reverseDictionary[secretDictionary[key]] = key;
+        }
+
+        function encryptAlgorithm(input) {
+            let result = '';
+
+            for (let i = 0; i < input.length; i++) {
+                let char = input[i];
+
+                if (/[a-z]/.test(char)) {
+                    // Posição no alfabeto (1-26)
+                    let pos = char.charCodeAt(0) - 96;
+
+                    // 1. Troca letra ímpar pela par
+                    if (pos % 2 === 1) {
+                        // ímpar → par (próxima)
+                        pos = pos + 1 > 26 ? pos : pos + 1;
+                    } else {
+                        // par → ímpar (anterior)
+                        pos = pos - 1 < 1 ? pos : pos - 1;
+                    }
+
+                    // 2. Muda pela 5ª letra na frente (ROT5)
+                    pos = ((pos - 1 + 5) % 26) + 1;
+
+                    // Converte de volta pra letra
+                    char = String.fromCharCode(pos + 96);
+
+                    // 3. Estende (repete) pela fórmula: posição / 2 - 15 + 1.22
+                    let repeats = Math.max(1, Math.round(pos / 2 - 15 + 1.22));
+                    result += char.repeat(repeats);
+
+                } else if (/[0-9]/.test(char)) {
+                    // Dígitos: aplica transformação similar
+                    let digit = parseInt(char);
+                    
+                    // Troca ímpar pela par
+                    if (digit % 2 === 1) {
+                        digit = (digit + 1) % 10;
+                    } else {
+                        digit = (digit - 1 + 10) % 10;
+                    }
+                    
+                    // Desloca 5
+                    digit = (digit + 5) % 10;
+                    
+                    // Estende
+                    let repeats = Math.max(1, Math.round(digit / 2 - 15 + 1.22));
+                    result += digit.toString().repeat(repeats);
+
+                } else {
+                    // Espaços e outros caracteres
+                    result += char;
+                }
+            }
+
+            return result;
+        }
+
+        function decryptAlgorithm(input) {
+            let result = '';
+            let i = 0;
+
+            while (i < input.length) {
+                let char = input[i];
+
+                if (/[a-z]/.test(char)) {
+                    // Posição no alfabeto (1-26)
+                    let pos = char.charCodeAt(0) - 96;
+
+                    // Reverter transformações na ordem inversa
+
+                    // 3. Desfaz o "estende" (remove repetições)
+                    let repeats = Math.max(1, Math.round(pos / 2 - 15 + 1.22));
+                    i += repeats - 1; // pula as repetições
+
+                    // 2. Reverte ROT5
+                    pos = ((pos - 1 - 5 + 26) % 26) + 1;
+
+                    // 1. Reverte troca ímpar/par
+                    if (pos % 2 === 0) {
+                        // era par, volta pro ímpar
+                        pos = pos - 1 < 1 ? pos : pos - 1;
+                    } else {
+                        // era ímpar, volta pro par
+                        pos = pos + 1 > 26 ? pos : pos + 1;
+                    }
+
+                    char = String.fromCharCode(pos + 96);
+                    result += char;
+
+                } else if (/[0-9]/.test(char)) {
+                    let digit = parseInt(char);
+                    let repeats = Math.max(1, Math.round(digit / 2 - 15 + 1.22));
+                    i += repeats - 1;
+
+                    digit = (digit - 5 + 10) % 10;
+                    if (digit % 2 === 0) {
+                        digit = (digit - 1 + 10) % 10;
+                    } else {
+                        digit = (digit + 1) % 10;
+                    }
+
+                    result += digit.toString();
+
+                } else {
+                    result += char;
+                }
+
+                i++;
+            }
+
+            return result;
+        }
+
+        function code() {
+            let input = document.getElementById('input').value.toLowerCase().trim();
+            let output;
+
+            // Verifica se é uma palavra secreta
+            if (secretDictionary[input]) {
+                output = secretDictionary[input];
+            } else {
+                // Aplica a lógica algorítmica
+                output = encryptAlgorithm(input);
+            }
+
+            document.getElementById('output').value = output;
+        }
+
+        function decode() {
+            let input = document.getElementById('input').value.toLowerCase().trim();
+            let output;
+
+            // Verifica se é uma palavra secreta (no mapa reverso)
+            if (reverseDictionary[input]) {
+                output = reverseDictionary[input];
+            } else {
+                // Aplica a lógica algorítmica inversa
+                output = decryptAlgorithm(input);
+            }
+
+            document.getElementById('output').value = output;
+        }
+
+        document.getElementById('input').addEventListener('keypress', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                code();
+            }
+        });
+    </script>
+</body>
+</html>
